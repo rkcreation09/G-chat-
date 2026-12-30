@@ -1,0 +1,77 @@
+<resources>
+    <string name="app_name">G-Chat</string>
+    <string name="app_tagline">Offline Smart AI • Knowledge Vault</string>
+    <string name="developed_by">Developed by Ramesh Khanal</string>
+
+    <!-- Navigation -->
+    <string name="nav_chat">Chat</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_tools">Tools</string>
+
+    <!-- Actions & Accessibility -->
+    <string name="action_new_chat">New Chat</string>
+    <string name="action_send">Send</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied</string>
+    <string name="action_speak">Read aloud</string>
+    <string name="action_stop_speak">Stop reading</string>
+    <string name="action_teach_this">Teach G-Chat</string>
+    <string name="action_ask_in_chat">Ask</string>
+    <string name="action_add_knowledge">Add knowledge</string>
+    <string name="action_import_pack">Import pack</string>
+    <string name="action_export_pack">Export backup</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="action_skip_splash">Tap to skip splash</string>
+    <string name="action_history">History</string>
+    <string name="action_voice_input">Voice talk</string>
+    <string name="action_stop_listening">Stop listening</string>
+    <string name="action_voice_reply_on">Auto voice reply on</string>
+    <string name="action_voice_reply_off">Auto voice reply off</string>
+    <string name="voice_listening_status">Listening… speak your question</string>
+    <string name="voice_permission_denied">Microphone permission is needed to talk to G-Chat.</string>
+    <string name="voice_unavailable">Offline speech recognition is not installed on this device. You can still type and tap Read aloud.</string>
+    <string name="cd_bot_avatar">G-Chat assistant avatar</string>
+    <string name="cd_brand_logo">G-Chat logo</string>
+
+    <!-- Chat Screen -->
+    <string name="chat_input_placeholder">Ask anything, math, formula, or learn: Q = A…</string>
+    <string name="chat_welcome_subtitle">100% offline: math &amp; algebra solver, formulas, EN/NP Bikram Sambat calendar, countries, science &amp; an expandable local knowledge vault.</string>
+    <string name="offline_status_badge">Offline • %1$d facts</string>
+    <string name="new_session_started">New offline chat started</string>
+
+    <!-- Vault Screen -->
+    <string name="vault_title">Knowledge Vault</string>
+    <string name="vault_search_hint">Search offline facts, tags, or answers…</string>
+    <string name="vault_empty_title">No matching entries</string>
+    <string name="vault_empty_hint">Tap + to teach G-Chat a new fact or import a .json / .csv / .txt pack.</string>
+    <string name="vault_how_title">How Unlimited Offline Knowledge Works</string>
+    <string name="vault_how_body">Large AI models need 1–4 GB of RAM and storage. Instead, G-Chat uses a compressed SQLite FTS4 full-text index that scales to hundreds of thousands of facts in just a few MB.\n\n• Teach directly in chat: learn: Question = Answer\n• Import unlimited .json, .csv, or .txt packs offline\n• Export backups anytime to share or archive</string>
+    <string name="vault_import_result">Imported %1$d entries (%2$d skipped)</string>
+    <string name="vault_export_result">Exported %1$d entries</string>
+    <string name="vault_error_io">Could not read/write file. Please try another document.</string>
+
+    <!-- Teach Dialog -->
+    <string name="teach_dialog_title_add">Teach G-Chat</string>
+    <string name="teach_dialog_title_edit">Edit Knowledge Entry</string>
+    <string name="teach_question_label">Question / Trigger phrase</string>
+    <string name="teach_answer_label">Answer</string>
+    <string name="teach_category_label">Category</string>
+    <string name="teach_keywords_label">Extra keywords (comma separated, optional)</string>
+    <string name="teach_saved_msg">Saved to offline vault!</string>
+
+    <!-- Tools Screen -->
+    <string name="tools_title">Tools &amp; Reference</string>
+    <string name="tools_clock_title">Live Dual Clock &amp; BS Date</string>
+    <string name="tools_formulas_title">Formula Library</string>
+    <string name="tools_teach_guide_title">Unlimited Knowledge Guide</string>
+    <string name="tools_storage_title">Engine &amp; APK Footprint</string>
+    <string name="tools_theme_title">Appearance</string>
+    <string name="tools_compat_value">Android 9 – 17 Ready (API 24–37)</string>
+    <string name="tools_sample_export">Export sample pack</string>
+    <string name="tools_reset_chat">Clear all chat history</string>
+</resources>

@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>G-Chat</title>
+
+<style>
+    :root {--bg: #131314;--input: #1e1f20;--text: #e3e3e3;--muted:#9aa0a6;--accent:#60a5fa;}
+    * {margin:0;padding:0;box-sizing:border-box;}
+    html,body{height:100%;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;}
+    body{display:flex;flex-direction:column;}
+    #entry-page{position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.7s ease-out;}
+    #entry-page.hidden{opacity:0;pointer-events:none;}
+    .logo-glow{width:110px;height:110px;background:#0a0a0a;border:1px solid #333;border-radius:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 50px rgba(66,133,244,0.22);animation:pulse 2s infinite;}
+    @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+    .developed-by{position:absolute;bottom:2.2rem;color:#666;font-size:0.78rem;font-weight:500;letter-spacing:0.6px;}
+    .header-controls{position:absolute;top:12px;right:12px;z-index:100;display:flex;gap:8px;}
+    .new-chat-btn{background:#2b2c2e;color:white;padding:8px 14px;border-radius:999px;font-size:13px;border:1px solid #444;cursor:pointer;}
+    #chat-area{flex:1;overflow-y:auto;padding:64px 12px 108px;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch;}
+    .msg{display:flex;gap:10px;max-width:90%;opacity:0;transform:translateY(20px);transition:all 0.32s cubic-bezier(0.25,0.8,0.25,1);}
+    .msg.visible{opacity:1;transform:translateY(0);}
+    .user{align-self:flex-end;flex-direction:row-reverse;}
+    .bubble{padding:11px 16px;border-radius:18px;line-height:1.5;font-size:15px;position:relative;word-wrap:break-word;}
+    .user .bubble{background:#2a2a2f;border-radius:18px 18px 4px 18px;}
+    .bot .bubble{background:transparent;padding-right:64px;}
+    .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#4285f4,#9b72cb,#d96570);flex-shrink:0;}
+    .copy-btn{position:absolute;top:6px;right:8px;background:rgba(255,255,255,0.08);color:#bbb;border:none;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;opacity:0;transition:all 0.2s;}
+    .bot .bubble:hover .copy-btn,.copy-btn:focus{opacity:0.95;}
+    .copy-btn.copied{background:rgba(66,133,244,0.25);color:#c3d7ff;}
+    .input-wrapper{position:fixed;bottom:0;left:0;right:0;padding:10px 10px 16px;background:linear-gradient(transparent,var(--bg) 35%);pointer-events:none;}
+    .input-bar{max-width:820px;margin:0 auto;background:var(--input);border-radius:999px;border:1px solid #333;display:flex;align-items:center;padding:4px 5px 4px 16px;pointer-events:auto;}
+    #user-input{flex:1;min-height:38px;background:transparent;border:none;outline:none;color:white;font-size:15px;padding-right:8px;}
+    .send-btn{background:linear-gradient(90deg,#4285f4,#9b72cb);color:white;padding:7px 16px;border-radius:999px;font-weight:600;font-size:13.5px;border:none;cursor:pointer;min-width:66px;}
+    .hint-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:1.25rem;max-width:720px;margin-inline:auto;padding:0 8px;}
+    .chip{background:#1e1f20;border:1px solid #343538;color:#cbd5e1;padding:6px 12px;border-radius:999px;font-size:12.5px;cursor:pointer;}
+    .chip:hover{border-color:#60a5fa;color:#fff;}
+    .formula-box{background:#1a1b1e;border:1px solid #2e3138;border-radius:12px;padding:10px 12px;margin-top:6px;font-size:14px;}
+    @media (max-width:380px){#chat-area{padding-bottom:98px;}.input-wrapper{padding-bottom:14px;}.send-btn{padding:7px 14px;font-size:13px;}}
+</style>
+</head>
+<body>
+
+<div id="entry-page">
+    <div class="logo-glow">
+        <span style="font-size:5.5rem;font-weight:bold;background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">G</span>
+    </div>
+    <h1 style="font-size:3.6rem;font-weight:bold;margin-top:1.1rem;letter-spacing:-1px;">G-Chat</h1>
+    <div class="developed-by">Developed by Ramesh Khanal</div>
+</div>
+<script>
+// Failsafe splash dismissal so #entry-page can never get stuck
+setTimeout(function(){
+    var s=document.getElementById("entry-page");
+    if(s){s.classList.add("hidden");setTimeout(function(){s.style.display="none";},800);}
+},2400);
+</script>
+
+<div class="header-controls">
+    <button type="button" id="new-chat-btn" class="new-chat-btn">New Chat +</button>
+</div>
+
+<div id="chat-area">
+    <div id="welcome" style="margin-top:4.5rem;text-align:center;">
+        <h1 id="greeting-text" style="font-size:2.6rem;font-weight:bold;background:linear-gradient(90deg,#60a5fa,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.15;">Welcome to G-Chat</h1>
+        <p style="color:#888;margin-top:0.85rem;font-size:1.05rem;">Offline AI: day/month/year/time (EN/NP), smart calculator, formula &amp; rule solver, countries &amp; science.</p>
+        <div class="hint-chips">
+            <button type="button" class="chip" data-ask="root of 3">root of 3</button>
+            <button type="button" class="chip" data-ask="3 root">3 root</button>
+            <button type="button" class="chip" data-ask="2x + 4 = 10">2x + 4 = 10</button>
+            <button type="button" class="chip" data-ask="area of circle r=7">area of circle r=7</button>
+            <button type="button" class="chip" data-ask="simple interest p=1000 r=5 t=2">SI p=1000 r=5 t=2</button>
+            <button type="button" class="chip" data-ask="ohm's law formula">Ohm's law formula</button>
+            <button type="button" class="chip" data-ask="all formulas">All Formulas</button>
+            <button type="button" class="chip" data-ask="what month is it in nepali">Nepali Month</button>
+            <button type="button" class="chip" data-ask="country japan">Country: Japan</button>
+            <button type="button" class="chip" data-ask="science fact">Science Fact</button>
+        </div>
+    </div>
+</div>
+
+<div class="input-wrapper">
+    <div class="input-bar">
+        <input id="user-input" type="text" placeholder="Ask anything, formula, or math..." autocomplete="off">
+        <button type="button" id="send-btn" class="send-btn">Send</button>
+    </div>
+</div>
+
+<script>
+// ==================== DATASETS ====================
+const RAW_DB = {
+    "first prime minister of nepal": "The first Prime Minister of Nepal was <b>Bhimsen Thapa</b> (1806–1837).",
+    "present prime minister of nepal": "Offline note: political offices can change. Check a current official source for today's incumbent Prime Minister of Nepal.",
+    "first president of nepal": "The first President of Nepal was <b>Dr. Ram Baran Yadav</b> (2008–2015).",
+    "first king of nepal": "The first king to unify modern Nepal was <b>Prithvi Narayan Shah</b>.",
+    "when was nepal unified": "Modern Nepal was unified in 1768–1769 under Prithvi Narayan Shah.",
+    "jung bahadur rana": "Jung Bahadur Rana established the Rana regime in 1846 after the Kot massacre.",
+    "when did nepal become republic": "Nepal became a federal democratic republic on 28 May 2008.",
+    "about nepal": "Nepal is a landlocked South Asian country known for the Himalayas, Mount Everest, diverse culture, and ancient history.",
+    "capital of nepal": "The capital city of Nepal is Kathmandu.",
+    "highest mountain in nepal": "Mount Everest (Sagarmatha / Chomolungma), 8,848.86 m.",
+    "who discovered america": "Christopher Columbus reached the Americas in 1492 (indigenous peoples already lived there).",
+    "when did world war 2 end": "World War II ended in 1945 (Europe: 8 May, Pacific: 2 September).",
+    "who was the first man on moon": "Neil Armstrong – 20 July 1969 (Apollo 11).",
+    "who invented the telephone": "Alexander Graham Bell is credited with inventing the telephone in 1876.",
+    "when was the internet invented": "The modern internet evolved from ARPANET (1969) and TCP/IP (1983).",
+    "what is a noun": "A noun names a person, place, thing, or idea. Examples: book, Kathmandu, love.",
+    "what is a verb": "A verb expresses action or state of being. Examples: run, is, think.",
+    "what is an adjective": "An adjective describes or modifies a noun. Examples: beautiful, big, Nepali.",
+    "difference between affect and effect": "Affect = verb (to influence); Effect = noun (result).",
+    "what is passive voice": "Subject receives the action. Ex: The book was read by her.",
+    "what is active voice": "Subject performs the action. Ex: She read the book.",
+    "नेपाली व्याकरण के हो": "नेपाली व्याकरण भनेको भाषाको नियम र संरचना हो जसले वाक्य बनाउन, शब्द जोड्न र अर्थ व्यक्त गर्न मद्दत गर्छ।",
+    "कारक भनेको के हो": "कारकले नाम वा सर्वनामको सम्बन्ध देखाउँछ। जस्तै: कर्ता, कर्म, करण, सम्प्रदान, अपादान, सम्बन्ध, अधिकरण, सम्बोधन।",
+    "कति वटा वर्ण छन् नेपालीमा": "नेपालीमा ५० वटा वर्ण छन् (१३ स्वर + ३७ व्यञ्जन)।",
+    "नेपालीमा कति वटा लिङ्ग हुन्छन्": "नेपालीमा तीन लिङ्ग हुन्छन्: पुल्लिङ्ग, स्त्रीलिङ्ग र नपुंसक लिङ्ग।",
+    "वचन भनेको के हो": "वचनले शब्दको एकवचन वा बहुवचन जनाउँछ। जस्तै: किताब (एकवचन), किताबहरू (बहुवचन)।",
+    "translate hello to nepali": "Hello → नमस्ते (Namaste)",
+    "translate thank you to nepali": "Thank you → धन्यवाद (Dhanyabad)",
+    "translate good morning to nepali": "Good morning → शुभ प्रभात (Shubha Prabhat)",
+    "नमस्ते english ma ke huncha": "नमस्ते → Hello / Greetings",
+    "धन्यवाद english ma": "धन्यवाद → Thank you",
+    "translate water to nepali": "Water → पानी (Pani)",
+    "translate love to nepali": "Love → माया (Maya)",
+    "who is your developer": "I was developed by Ramesh Khanal — creator of G-Chat 🚀",
+    "who developed you": "Ramesh Khanal built me. He is also a Rap Artist known as King Rk.",
+    "ramesh khanal": "Ramesh Khanal is my Developer.",
+    "who is king rk": "King Rk is an underground artist of Nep-hop. Real name: Ramesh Khanal, from Kapilvastu.",
+    "king rk first rap": "His first rap is Madhe Raat, published on his YouTube channel King Rk.",
+    "who made you": "Ramesh Khanal is my developer.",
+    "what is the full of g-chat": "G-Chat stands for Global Chat, developed by Ramesh Khanal as an offline-capable chatbot.",
+    "k xaa": "Thik cha, tapai ko k cha ta?",
+    "k cha": "Thik cha, hajur ko k cha?",
+    "oii": "Vannus hajur 😊",
+    "k gardai chau": "Hajur ko prashna ko jawab dina tayar chu 😊",
+    "good morning": "Good morning ji 💐",
+    "hey": "Heyy! What's up?",
+    "hi": "Yo! How's it going?",
+    "hello": "Hello there! 😊",
+    "how are you": "I'm good! How about you?",
+    "namaste": "Namaste 🙏 Hajur ko din kasto cha?"
+};
+
+const DB = Object.fromEntries(
+    Object.entries(RAW_DB).map(([k, v]) => [k.toLowerCase().trim(), v])
+);
+
+const COUNTRIES = {
+    "nepal": { capital: "Kathmandu", region: "South Asia", currency: "NPR", fact: "Home to Mount Everest and Lumbini, birthplace of Siddhartha Gautama." },
+    "india": { capital: "New Delhi", region: "South Asia", currency: "INR", fact: "World's most populous country and a major global IT and space hub." },
+    "china": { capital: "Beijing", region: "East Asia", currency: "CNY", fact: "Borders 14 countries and is home to the Great Wall." },
+    "japan": { capital: "Tokyo", region: "East Asia", currency: "JPY", fact: "Island nation famous for Shinkansen high-speed rail and seismic engineering." },
+    "united states": { capital: "Washington, D.C.", region: "North America", currency: "USD", fact: "Federal republic of 50 states." },
+    "usa": { capital: "Washington, D.C.", region: "North America", currency: "USD", fact: "Federal republic of 50 states." },
+    "united kingdom": { capital: "London", region: "Europe", currency: "GBP", fact: "Comprises England, Scotland, Wales, and Northern Ireland." },
+    "france": { capital: "Paris", region: "Europe", currency: "EUR", fact: "One of the world's most visited destinations." },
+    "germany": { capital: "Berlin", region: "Europe", currency: "EUR", fact: "Europe's largest manufacturing economy." },
+    "canada": { capital: "Ottawa", region: "North America", currency: "CAD", fact: "Second-largest country by land area with the longest coastline." },
+    "australia": { capital: "Canberra", region: "Oceania", currency: "AUD", fact: "Both a country and a continent, known for unique marsupials." },
+    "brazil": { capital: "Brasília", region: "South America", currency: "BRL", fact: "Largest country in South America and home to most of the Amazon." },
+    "switzerland": { capital: "Bern", region: "Europe", currency: "CHF", fact: "Alpine nation with four national languages and direct democracy." },
+    "south korea": { capital: "Seoul", region: "East Asia", currency: "KRW", fact: "Global leader in semiconductors, shipbuilding, and pop culture." },
+    "egypt": { capital: "Cairo", region: "North Africa", currency: "EGP", fact: "Centered along the Nile River and ancient pyramid complexes." }
+};
+
+const SCIENCE_FACTS = [
+    "Light from the Sun takes about 8 minutes 20 seconds to reach Earth.",
+    "Water expands slightly when it freezes, which is why ice floats.",
+    "Mitochondria generate most of a eukaryotic cell's ATP via oxidative phosphorylation.",
+    "Sound travels roughly 4x faster in water than in dry air at room temperature.",
+    "Neutron stars can pack more than the Sun's mass into a sphere ~20 km across.",
+    "DNA base pairing follows Chargaff's rules: A pairs with T, and C pairs with G."
+];
+
+// ==================== DATE & TIME (EN / NP) ====================
+const NEPALI_DIGITS = ["०","१","२","३","४","५","६","७","८","९"];
+const NEPALI_MONTHS = ["बैशाख","जेठ","असार","श्रावण","भाद्र","आश्विन","कार्तिक","मंसिर","पौष","माघ","फाल्गुन","चैत्र"];
+const NEPALI_MONTHS_EN = ["Baisakh","Jestha","Ashadh","Shrawan","Bhadra","Ashwin","Kartik","Mangsir","Poush","Magh","Falgun","Chaitra"];
+const NEPALI_DAYS_EN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const NEPALI_DAYS_NP = ["आइतबार","सोमबार","मंगलबार","बुधबार","बिहिबार","शुक्रबार","शनिबार"];
+
+function toNepaliDigits(val) {
+    return String(val).replace(/\d/g, d => NEPALI_DIGITS[Number(d)]);
+}
+
+function getNepaliDateApprox(date = new Date()) {
+    const kt = new Date(date.toLocaleString("en-US", { timeZone: "Asia/Kathmandu" }));
+    const y = kt.getFullYear(), m = kt.getMonth() + 1, d = kt.getDate();
+    let bsYear = y + 56;
+    const bsMonthIndex = (m + 8) % 12;
+    if (m >= 4 && (m > 4 || d >= 14)) bsYear = y + 57;
+    const approxDay = ((d + 16) % 30) + 1;
+    return {
+        bsYear,
+        bsMonthNp: NEPALI_MONTHS[bsMonthIndex],
+        bsMonthEn: NEPALI_MONTHS_EN[bsMonthIndex],
+        approxDay,
+        dayNameNp: NEPALI_DAYS_NP[kt.getDay()],
+        dayNameEn: NEPALI_DAYS_EN[kt.getDay()]
+    };
+}
+
+function getDateTimeReply(q) {
+    const now = new Date();
+    const bs = getNepaliDateApprox(now);
+    const wantsNepali = /nepali|नेपाली|bs|bikram|sambat|मिति|समय|बार|महिना|साल|वर्ष/.test(q);
+    const isMonth = /\b(month|mahina)\b|महिना/.test(q);
+    const isDay = /\b(day|weekday|bar|baar)\b|बार/.test(q) && !/\b(today'?s date|full date)\b/.test(q);
+    const isYear = /\b(year|saal|sal)\b|साल|वर्ष/.test(q);
+    const isTime = /\b(time|clock|baje)\b|समय|बजे/.test(q);
+
+    const enMonth = new Intl.DateTimeFormat("en-US", { month: "long" }).format(now);
+    const enDay = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(now);
+    const enYear = now.getFullYear();
+    const ktTime = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kathmandu", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).format(now);
+    const localTime = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).format(now);
+    const ktDate = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kathmandu", weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
+    const localDate = new Intl.DateTimeFormat("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
+
+    if (isMonth) {
+        return wantsNepali
+            ? `<b>महिना (अनुमानित वि.सं.):</b> ${bs.bsMonthNp} (${bs.bsMonthEn})<br>• English month: ${enMonth}`
+            : `<b>Month:</b> ${enMonth}<br>• Nepali (approx.): ${bs.bsMonthEn} (${bs.bsMonthNp})`;
+    }
+    if (isDay) {
+        return wantsNepali
+            ? `<b>आजको बार:</b> ${bs.dayNameNp} (${bs.dayNameEn})`
+            : `<b>Today is:</b> ${enDay}<br>• Nepal (NPT): ${bs.dayNameEn} (${bs.dayNameNp})`;
+    }
+    if (isYear) {
+        return wantsNepali
+            ? `<b>साल / वर्ष (अनुमानित वि.सं.):</b> ${toNepaliDigits(bs.bsYear)} (${bs.bsYear})<br>• English year: ${enYear}`
+            : `<b>Year:</b> ${enYear}<br>• Nepali (approx. BS): ${bs.bsYear} (${toNepaliDigits(bs.bsYear)})`;
+    }
+    if (isTime) {
+        return wantsNepali
+            ? `<b>अहिलेको समय (काठमाडौँ):</b> ${toNepaliDigits(ktTime)} (${ktTime})`
+            : `<b>Current Time:</b><br>• Local: ${localTime}<br>• Nepal (NPT): ${ktTime}`;
+    }
+    if (wantsNepali) {
+        return `<b>नेपाली मिति र समय (अनुमानित वि.सं.):</b><br>• बार: ${bs.dayNameNp} (${bs.dayNameEn})<br>• मिति: ${toNepaliDigits(bs.bsYear)} ${bs.bsMonthNp} ${toNepaliDigits(bs.approxDay)}<br>• समय (काठमाडौँ): ${toNepaliDigits(ktTime)}<br>• Gregorian (NPT): ${ktDate}, ${ktTime}`;
+    }
+    return `<b>Date &amp; Time:</b><br>• Local: ${localDate} — ${localTime}<br>• Nepal (NPT): ${ktDate} — ${ktTime}<br>• Approx. BS: ${bs.bsYear} ${bs.bsMonthEn} (${bs.bsMonthNp}) ${bs.approxDay} — ${bs.dayNameNp}`;
+}
+
+// ==================== ZERO-EVAL SMART CALCULATOR ====================
+function formatNum(n) {
+    if (!Number.isFinite(n)) return "Undefined";
+    if (Math.abs(n) < 1e-12) return "0";
+    if (Number.isInteger(n)) return String(n);
+    return Number(n.toPrecision(10)).toString();
+}
+
+function evalExpression(expr) {
+    let s = String(expr)
+        .replace(/π/g, "pi")
+        .replace(/×/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/−/g, "-")
+        .replace(/√\s*\(([^)]+)\)/g, "sqrt($1)")
+        .replace(/√\s*(\d+(?:\.\d+)?)/g, "sqrt($1)")
+        .replace(/∛\s*(\d+(?:\.\d+)?)/g, "cbrt($1)")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+
+    // Implicit multiplication: 2(3), (2)(3), 2pi, 2sqrt(3)
+    s = s
+        .replace(/(\d|\))(?=\(|sqrt|cbrt|sin|cos|tan|log|ln|abs|pi\b)/g, "$1*")
+        .replace(/(pi|\))(?=\d)/g, "$1*");
+
+    if (!s || !/^[0-9+\-*/^().,%a-z]+$/.test(s)) return null;
+
+    let i = 0;
+    function peek() { return s[i]; }
+    function parseExpr() {
+        let v = parseTerm();
+        while (i < s.length && (s[i] === "+" || s[i] === "-")) {
+            const op = s[i++];
+            const r = parseTerm();
+            v = op === "+" ? v + r : v - r;
+        }
+        return v;
+    }
+    function parseTerm() {
+        let v = parsePower();
+        while (i < s.length && (s[i] === "*" || s[i] === "/" || s[i] === "%")) {
+            const op = s[i++];
+            const r = parsePower();
+            if (op === "/") { if (r === 0) throw new Error("div0"); v /= r; }
+            else if (op === "%") { v %= r; }
+            else { v *= r; }
+        }
+        return v;
+    }
+    function parsePower() {
+        let v = parseUnary();
+        if (i < s.length && s[i] === "^") {
+            i++;
+            const r = parsePower();
+            v = Math.pow(v, r);
+        }
+        return v;
+    }
+    function parseUnary() {
+        if (s[i] === "+") { i++; return parseUnary(); }
+        if (s[i] === "-") { i++; return -parseUnary(); }
+        return parsePrimary();
+    }
+    function parsePrimary() {
+        if (peek() === "(") {
+            i++;
+            const v = parseExpr();
+            if (s[i] !== ")") throw new Error("paren");
+            i++;
+            return v;
+        }
+        if (/[a-z]/.test(peek() || "")) {
+            const start = i;
+            while (i < s.length && /[a-z]/.test(s[i])) i++;
+            const name = s.slice(start, i);
+            if (name === "pi") return Math.PI;
+            if (name === "e") return Math.E;
+            if (s[i] !== "(") throw new Error("fn");
+            i++;
+            const arg = parseExpr();
+            if (s[i] !== ")") throw new Error("paren");
+            i++;
+            switch (name) {
+                case "sqrt": if (arg < 0) throw new Error("neg"); return Math.sqrt(arg);
+                case "cbrt": return Math.cbrt(arg);
+                case "sin": return Math.sin(arg * Math.PI / 180);
+                case "cos": return Math.cos(arg * Math.PI / 180);
+                case "tan": return Math.tan(arg * Math.PI / 180);
+                case "log": if (arg <= 0) throw new Error("dom"); return Math.log10(arg);
+                case "ln": if (arg <= 0) throw new Error("dom"); return Math.log(arg);
+                case "abs": return Math.abs(arg);
+                default: throw new Error("unknown");
+            }
+        }
+        const start = i;
+        while (i < s.length && /[0-9.]/.test(s[i])) i++;
+        if (start === i) throw new Error("num");
+        const num = Number(s.slice(start, i));
+        if (Number.isNaN(num)) throw new Error("nan");
+        return num;
+    }
+
+    try {
+        const res = parseExpr();
+        if (i !== s.length || !Number.isFinite(res)) return null;
+        return res;
+    } catch {
+        return null;
+    }
+}
+
+function solveUnitConversion(q) {
+    const m = q.match(/(-?\d+(?:\.\d+)?)\s*(km|m|cm|mm|mi|ft|kg|g|lb|c|f|k)\s*(?:to|in|into)\s*(km|m|cm|mm|mi|ft|kg|g|lb|c|f|k)\b/i);
+    if (!m) return null;
+    const val = Number(m[1]), from = m[2].toLowerCase(), to = m[3].toLowerCase();
+    const len = { km: 1000, m: 1, cm: 0.01, mm: 0.001, mi: 1609.344, ft: 0.3048 };
+    const wt = { kg: 1, g: 0.001, lb: 0.45359237 };
+    if (len[from] && len[to]) {
+        const out = val * len[from] / len[to];
+        return `<b>Unit Conversion:</b> ${val} ${from} = <b>${formatNum(out)} ${to}</b>`;
+    }
+    if (wt[from] && wt[to]) {
+        const out = val * wt[from] / wt[to];
+        return `<b>Unit Conversion:</b> ${val} ${from} = <b>${formatNum(out)} ${to}</b>`;
+    }
+    if (from === "c" && to === "f") return `<b>Formula:</b> F = (C × 9/5) + 32<br>${val}°C = <b>${formatNum(val * 9 / 5 + 32)}°F</b>`;
+    if (from === "f" && to === "c") return `<b>Formula:</b> C = (F − 32) × 5/9<br>${val}°F = <b>${formatNum((val - 32) * 5 / 9)}°C</b>`;
+    if (from === "c" && to === "k") return `<b>Formula:</b> K = C + 273.15<br>${val}°C = <b>${formatNum(val + 273.15)} K</b>`;
+    if (from === "k" && to === "c") return `<b>Formula:</b> C = K − 273.15<br>${val} K = <b>${formatNum(val - 273.15)}°C</b>`;
+    return null;
+}
+
+function solveLinearEquation(q) {
+    const clean = q.replace(/^(solve|find x|calculate)\s+/i, "").replace(/\s+/g, "").toLowerCase();
+    if (!clean.includes("=") || !clean.includes("x")) return null;
+    const parts = clean.split("=");
+    if (parts.length !== 2) return null;
+    function parseSide(side) {
+        let a = 0, b = 0;
+        const terms = side.replace(/-/g, "+-").split("+").filter(Boolean);
+        for (const t of terms) {
+            if (t.includes("x")) {
+                const c = t.replace("x", "");
+                if (c === "" || c === "+") a += 1;
+                else if (c === "-") a -= 1;
+                else {
+                    const n = Number(c);
+                    if (Number.isNaN(n)) return null;
+                    a += n;
+                }
+            } else {
+                const n = Number(t);
+                if (Number.isNaN(n)) return null;
+                b += n;
+            }
+        }
+        return { a, b };
+    }
+    const L = parseSide(parts[0]), R = parseSide(parts[1]);
+    if (!L || !R) return null;
+    const A = L.a - R.a, B = R.b - L.b;
+    if (A === 0) return null;
+    const x = B / A;
+    return `🧮 <b>Linear Equation Solver</b><div class="formula-box">Rule: ax + b = c → x = (c − b) / a<br>Simplified: ${formatNum(A)}x = ${formatNum(B)}<br><b>x = ${formatNum(x)}</b></div>`;
+}
+
+function smartCalc(raw) {
+    const orig = raw.trim();
+    const q = orig.toLowerCase();
+
+    const unit = solveUnitConversion(q);
+    if (unit) return unit;
+
+    const lin = solveLinearEquation(q);
+    if (lin) return lin;
+
+    // Percentage phrasing: "15% of 200"
+    const pct = q.match(/(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)/);
+    if (pct) {
+        const res = (Number(pct[1]) / 100) * Number(pct[2]);
+        return `🧮 <b>Percentage Rule:</b> (P / 100) × Total<div class="formula-box">${pct[1]}% of ${pct[2]} = <b>${formatNum(res)}</b></div>`;
+    }
+
+    // Reversed / natural roots: "root of 3", "3 root", "cube root of 27", "27 cube root"
+    let m;
+    if ((m = q.match(/(?:cube root of|cbrt)\s*(-?\d+(?:\.\d+)?)/)) || (m = q.match(/(-?\d+(?:\.\d+)?)\s*(?:cube root|cbrt)/))) {
+        const n = Number(m[1]);
+        return `🧮 <b>Rule:</b> ∛n = n^(1/3)<div class="formula-box">∛${n} = <b>${formatNum(Math.cbrt(n))}</b></div>`;
+    }
+    if ((m = q.match(/(?:square root of|root of|under root|sqrt|√)\s*(-?\d+(?:\.\d+)?)/)) || (m = q.match(/(-?\d+(?:\.\d+)?)\s*(?:square root|root|sqrt|ko root)/))) {
+        const n = Number(m[1]);
+        if (n < 0) return "Square root of a negative number is imaginary (not a real number).";
+        return `🧮 <b>Rule:</b> √n = n^(1/2)<div class="formula-box">√${n} = <b>${formatNum(Math.sqrt(n))}</b></div>`;
+    }
+
+    // Natural phrasing cleanup (English + Nepali/Hinglish words)
+    let expr = q
+        .replace(/^(what is|whats|what's|calculate|calc|solve|compute|evaluate|find|answer)\s+/g, "")
+        .replace(/\?|=+$/g, "")
+        .replace(/\bsquare root of\s*(-?\d+(?:\.\d+)?)/g, "sqrt($1)")
+        .replace(/\bcube root of\s*(-?\d+(?:\.\d+)?)/g, "cbrt($1)")
+        .replace(/\bsquare of\s*(-?\d+(?:\.\d+)?)/g, "($1^2)")
+        .replace(/\bcube of\s*(-?\d+(?:\.\d+)?)/g, "($1^3)")
+        .replace(/\b(plus|add|jod|jodne)\b/g, "+")
+        .replace(/\b(minus|subtract|ghatau|ghatane)\b/g, "-")
+        .replace(/\b(times|multiplied by|multiply|guna|x)\b/g, "*")
+        .replace(/\b(divided by|divide|over|bhag)\b/g, "/")
+        .replace(/\b(to the power of|power|pow)\b/g, "^");
+
+    if (!/[0-9π√∛]|pi|sqrt|cbrt|sin|cos|tan|log|ln/.test(expr)) return null;
+    if (!/[+\-*/^%()]|sqrt|cbrt|sin|cos|tan|log|ln/.test(expr)) return null;
+
+    const val = evalExpression(expr);
+    if (val === null) return null;
+    return `🧮 <b>Result: ${formatNum(val)}</b><div class="formula-box">Expression: ${escapeHtml(expr)}</div>`;
+}
+
+// ==================== FORMULA & RULE SOLVER ====================
+const FORMULA_CATALOG = [
+    { id: "area_circle", cat: "Geometry", names: ["area of circle", "circle area"], formula: "A = πr²", rule: "Multiply π (≈3.14159) by the square of radius r." },
+    { id: "circ_circle", cat: "Geometry", names: ["circumference of circle", "circle circumference", "perimeter of circle"], formula: "C = 2πr", rule: "Multiply 2 × π × radius r." },
+    { id: "area_rect", cat: "Geometry", names: ["area of rectangle", "rectangle area"], formula: "A = l × w", rule: "Multiply length l by width w." },
+    { id: "area_tri", cat: "Geometry", names: ["area of triangle", "triangle area"], formula: "A = ½ × b × h", rule: "Multiply half of base b by height h." },
+    { id: "pythagoras", cat: "Geometry", names: ["pythagoras", "pythagorean theorem", "hypotenuse"], formula: "c = √(a² + b²)", rule: "Square legs a and b, add them, then take the square root." },
+    { id: "simple_interest", cat: "Finance", names: ["simple interest", "si formula", "interest formula"], formula: "SI = (P × R × T) / 100", rule: "Principal × Rate(%) × Time(years) divided by 100." },
+    { id: "compound_interest", cat: "Finance", names: ["compound interest", "ci formula"], formula: "A = P(1 + R/100)^T", rule: "Compound amount A minus Principal P gives Compound Interest." },
+    { id: "ohms_law", cat: "Physics", names: ["ohm's law", "ohms law", "voltage formula"], formula: "V = I × R", rule: "Voltage (V) = Current (I) × Resistance (R)." },
+    { id: "speed", cat: "Physics", names: ["speed formula", "velocity formula"], formula: "v = d / t", rule: "Speed equals distance divided by time." },
+    { id: "force", cat: "Physics", names: ["newton second law", "force formula"], formula: "F = m × a", rule: "Force equals mass times acceleration." },
+    { id: "kinetic_energy", cat: "Physics", names: ["kinetic energy", "ke formula"], formula: "KE = ½mv²", rule: "Half of mass times velocity squared." },
+    { id: "quadratic", cat: "Algebra", names: ["quadratic formula", "quadratic equation"], formula: "x = (−b ± √(b² − 4ac)) / 2a", rule: "Solves ax² + bx + c = 0 using discriminant Δ = b² − 4ac." }
+];
+
+function extractParams(q) {
+    const params = {};
+    const re = /\b([a-z]{1,2})\s*=\s*(-?\d+(?:\.\d+)?)/gi;
+    let m;
+    while ((m = re.exec(q)) !== null) {
+        params[m[1].toLowerCase()] = Number(m[2]);
+    }
+    return params;
+}
+
+function formatFormulaCard(f) {
+    return `<b>${f.names[0].replace(/\b\w/g, c => c.toUpperCase())}</b> (${f.cat})<div class="formula-box">Formula: <b>${f.formula}</b><br>Rule: ${f.rule}</div>`;
+}
+
+function solveFormulaProblem(q) {
+    const p = extractParams(q);
+    if ((q.includes("area") && q.includes("circle")) && p.r !== undefined) {
+        const A = Math.PI * p.r * p.r;
+        return `<b>Area of Circle</b><div class="formula-box">Formula: A = πr²<br>Step: π × ${p.r}²<br><b>A = ${formatNum(A)}</b></div>`;
+    }
+    if ((q.includes("circumference") || (q.includes("perimeter") && q.includes("circle"))) && p.r !== undefined) {
+        const C = 2 * Math.PI * p.r;
+        return `<b>Circumference of Circle</b><div class="formula-box">Formula: C = 2πr<br>Step: 2 × π × ${p.r}<br><b>C = ${formatNum(C)}</b></div>`;
+    }
+    if (q.includes("rectangle") && p.l !== undefined && p.w !== undefined) {
+        return `<b>Area of Rectangle</b><div class="formula-box">Formula: A = l × w<br>Step: ${p.l} × ${p.w}<br><b>A = ${formatNum(p.l * p.w)}</b></div>`;
+    }
+    if (q.includes("triangle") && p.b !== undefined && p.h !== undefined) {
+        return `<b>Area of Triangle</b><div class="formula-box">Formula: A = ½ × b × h<br>Step: 0.5 × ${p.b} × ${p.h}<br><b>A = ${formatNum(0.5 * p.b * p.h)}</b></div>`;
+    }
+    if ((q.includes("simple interest") || /\bsi\b/.test(q)) && p.p !== undefined && p.r !== undefined && p.t !== undefined) {
+        const si = (p.p * p.r * p.t) / 100;
+        return `<b>Simple Interest</b><div class="formula-box">Formula: SI = (P × R × T) / 100<br>Step: (${p.p} × ${p.r} × ${p.t}) / 100<br><b>SI = ${formatNum(si)}</b></div>`;
+    }
+    if (q.includes("pythagoras") && p.a !== undefined && p.b !== undefined) {
+        const c = Math.sqrt(p.a * p.a + p.b * p.b);
+        return `<b>Pythagorean Theorem</b><div class="formula-box">Formula: c = √(a² + b²)<br>Step: √(${p.a}² + ${p.b}²)<br><b>c = ${formatNum(c)}</b></div>`;
+    }
+    return null;
+}
+
+function lookupFormula(q) {
+    if (/\b(all formulas|list formulas|formulas)\b/.test(q)) {
+        return `<b>Formula Library:</b><div class="formula-box">` +
+            FORMULA_CATALOG.map(f => `• <b>${f.names[0].replace(/\b\w/g, c => c.toUpperCase())}:</b> ${f.formula}`).join("<br>") +
+            `</div>`;
+    }
+    for (const f of FORMULA_CATALOG) {
+        if (f.names.some(n => q.includes(n))) return formatFormulaCard(f);
+    }
+    return null;
+}
+
+// ==================== CORE HELPERS ====================
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function lookupCountry(q) {
+    const cleaned = q.replace(/^(country|about|capital of|info on|tell me about)\s+/i, "").trim();
+    if (COUNTRIES[cleaned]) {
+        const c = COUNTRIES[cleaned];
+        return `<b>${cleaned.replace(/\b\w/g, l => l.toUpperCase())}</b><br>• Capital: ${c.capital}<br>• Region: ${c.region}<br>• Currency: ${c.currency}<br>• Fact: ${c.fact}`;
+    }
+    for (const [name, c] of Object.entries(COUNTRIES)) {
+        if (q.includes(name)) {
+            return `<b>${name.replace(/\b\w/g, l => l.toUpperCase())}</b><br>• Capital: ${c.capital}<br>• Region: ${c.region}<br>• Currency: ${c.currency}<br>• Fact: ${c.fact}`;
+        }
+    }
+    return null;
+}
+
+function processAI(input) {
+    const q = input.toLowerCase().trim();
+
+    const solvedFormula = solveFormulaProblem(q);
+    if (solvedFormula) return solvedFormula;
+
+    const formulaCard = lookupFormula(q);
+    if (formulaCard) return formulaCard;
+
+    const mathReply = smartCalc(input);
+    if (mathReply) return mathReply;
+
+    if (/\b(time|date|today|day|weekday|month|year|clock|nepali date|bs|mahina|bar|baar|saal|baje)\b|मिति|समय|बार|महिना|साल|वर्ष|बजे/.test(q)) {
+        return getDateTimeReply(q);
+    }
+
+    if (/\b(science|fact|trivia|space|physics|biology)\b/.test(q) && q.split(/\s+/).length <= 5) {
+        return `🔬 <b>Fact:</b> ${SCIENCE_FACTS[Math.floor(Math.random() * SCIENCE_FACTS.length)]}`;
+    }
+
+    const countryReply = lookupCountry(q);
+    if (countryReply) return countryReply;
+
+    if (DB[q]) return DB[q];
+
+    const qTokens = new Set(q.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(t => t.length > 2));
+    let bestKey = null, bestScore = 0;
+    for (const [key, val] of Object.entries(DB)) {
+        if (q.includes(key)) return val;
+        const kTokens = key.split(/\s+/).filter(t => t.length > 2);
+        const overlap = kTokens.filter(t => qTokens.has(t)).length;
+        const score = kTokens.length ? overlap / kTokens.length : 0;
+        if (score > bestScore && overlap >= 2) { bestScore = score; bestKey = key; }
+    }
+    if (bestKey) return DB[bestKey];
+
+    return "I didn't find an exact offline match. Try <b>root of 3</b>, <b>2x + 4 = 10</b>, <b>area of circle r=7</b>, <b>all formulas</b>, <b>nepali month</b>, or <b>country japan</b>.";
+}
+
+// ==================== UI & EVENTS ====================
+const greetings = ["Heyy!","Yo!","What's good?","Hey legend!","Namaste","G-Chat Offline","Ask Anything","JAY NEPAL"];
+
+function addMsg(htmlContent, role) {
+    const area = document.getElementById("chat-area");
+    if (!area) return;
+    const div = document.createElement("div");
+    div.className = `msg ${role}`;
+    div.innerHTML = role === "bot"
+        ? `<div class="avatar"></div><div class="bubble">${htmlContent}<button type="button" class="copy-btn">Copy</button></div>`
+        : `<div class="bubble">${htmlContent}</div>`;
+    area.appendChild(div);
+    requestAnimationFrame(() => requestAnimationFrame(() => div.classList.add("visible")));
+    area.scrollTo({ top: area.scrollHeight, behavior: "smooth" });
+}
+
+function handleSend() {
+    try {
+        const input = document.getElementById("user-input");
+        if (!input) return;
+        const text = input.value.trim();
+        if (!text) return;
+        document.getElementById("welcome")?.remove();
+        addMsg(escapeHtml(text), "user");
+        input.value = "";
+        let reply;
+        try {
+            reply = processAI(text);
+        } catch (err) {
+            reply = "Sorry, something went wrong while solving that.";
+        }
+        setTimeout(() => addMsg(reply, "bot"), 180 + Math.random() * 180);
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+function newChat() {
+    const area = document.getElementById("chat-area");
+    if (!area) return;
+    area.innerHTML =
+        `<div id="welcome" style="margin-top:4.5rem;text-align:center;">
+            <h1 style="font-size:2.6rem;font-weight:bold;background:linear-gradient(90deg,#60a5fa,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">New Session</h1>
+            <p style="color:#888;margin-top:0.85rem;font-size:1.05rem;">Everything cleared. Ask anything, formula, or math...</p>
+            <div class="hint-chips">
+                <button type="button" class="chip" data-ask="root of 3">root of 3</button>
+                <button type="button" class="chip" data-ask="2x + 4 = 10">2x + 4 = 10</button>
+                <button type="button" class="chip" data-ask="area of circle r=7">area of circle r=7</button>
+                <button type="button" class="chip" data-ask="all formulas">All Formulas</button>
+            </div>
+        </div>`;
+}
+
+function copyTextFallback(text, btn) {
+    const done = () => {
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); } catch {}
+            ta.remove();
+        });
+    } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch {}
+        ta.remove();
+    }
+}
+
+function initSplash() {
+    const g = document.getElementById("greeting-text");
+    if (g) g.textContent = greetings[Math.floor(Math.random() * greetings.length)];
+    const splash = document.getElementById("entry-page");
+    if (splash) {
+        setTimeout(() => {
+            splash.classList.add("hidden");
+            setTimeout(() => { splash.style.display = "none"; }, 750);
+        }, 1400);
+    }
+}
+
+function bindEvents() {
+    const sendBtn = document.getElementById("send-btn");
+    const newBtn = document.getElementById("new-chat-btn");
+    const input = document.getElementById("user-input");
+    const area = document.getElementById("chat-area");
+
+    sendBtn?.addEventListener("click", handleSend);
+    newBtn?.addEventListener("click", newChat);
+    input?.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    });
+    area?.addEventListener("click", e => {
+        const chip = e.target.closest(".chip");
+        if (chip && chip.dataset.ask && input) {
+            input.value = chip.dataset.ask;
+            handleSend();
+            return;
+        }
+        const copyBtn = e.target.closest(".copy-btn");
+        if (copyBtn) {
+            const clone = copyBtn.parentElement.cloneNode(true);
+            clone.querySelector(".copy-btn")?.remove();
+            copyTextFallback((clone.innerText || clone.textContent || "").trim(), copyBtn);
+        }
+    });
+}
+
+function startSafeAdBlocker() {
+    const o = new MutationObserver(() => {
+        document.querySelectorAll("iframe,ins,script").forEach(e => {
+            if (e.closest("#entry-page, #chat-area, .input-wrapper, .header-controls")) return;
+            const c = (e.className || "").toLowerCase();
+            const id = (e.id || "").toLowerCase();
+            const s = (e.src || "").toLowerCase();
+            if (c.includes("ads") || id.includes("ads") || s.includes("doubleclick") || s.includes("googlesyndication") || s.includes("adserver")) {
+                e.remove();
+            }
+        });
+    });
+    o.observe(document.body, { childList: true, subtree: true });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    try { initSplash(); } catch (e) { console.error(e); }
+    try { bindEvents(); } catch (e) { console.error(e); }
+    try { startSafeAdBlocker(); } catch (e) { console.error(e); }
+});
+</script>
+</body>
+</html>

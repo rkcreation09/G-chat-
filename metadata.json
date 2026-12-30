@@ -1,0 +1,6 @@
+{
+  "name": "G-Chat",
+  "description": "Ultra-lightweight offline smart AI chatbot with expandable SQLite FTS knowledge vault, math & formula solver, EN/NP calendar, and local knowledge pack import/export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
